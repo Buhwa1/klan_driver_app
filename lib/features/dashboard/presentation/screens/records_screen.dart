@@ -92,26 +92,38 @@ class _RecordsScreenState extends ConsumerState<RecordsScreen> {
                   },
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    OutlinedButton(
-                      onPressed: page > 1
-                          ? () => setState(() => page--)
-                          : null,
-                      child: const Text('Previous'),
-                    ),
-                    ElevatedButton(
-                      onPressed: hasNextPage
-                          ? () => setState(() => page++)
-                          : null,
-                      child: const Text('Next'),
-                    ),
-                  ],
-                ),
-              ),
+
+Padding(
+  padding: const EdgeInsets.all(16),
+  child: Row(
+    children: [
+      Expanded(
+        child: OutlinedButton(
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size(0, 52),
+          ),
+          onPressed: page > 1
+              ? () => setState(() => page--)
+              : null,
+          child: const Text('Previous'),
+        ),
+      ),
+      const SizedBox(width: 12),
+      Expanded(
+        child: ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            minimumSize: const Size(0, 52),
+          ),
+          onPressed: hasNextPage
+              ? () => setState(() => page++)
+              : null,
+          child: const Text('Next'),
+        ),
+      ),
+    ],
+  ),
+),
+
             ],
           );
         },

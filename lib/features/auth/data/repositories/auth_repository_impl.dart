@@ -1,4 +1,3 @@
-
 import '../../domain/repositories/auth_repository.dart';
 import '../datasources/auth_remote_datasource.dart';
 import '../../../../core/storage/token_storage.dart';
@@ -33,15 +32,15 @@ class AuthRepositoryImpl implements AuthRepository {
 
   @override
   Future<void> logout() async {
+    // Server logout is best-effort. Local logout must work offline.
     try {
       await remoteDataSource.logout();
-    } finally {
-      try {
-        await secureStorage.deleteTokens();
-      } finally {
-        await dashboardCache.clear();
-      }
+    } catch (_) {
+      // Continue with local cleanup.
     }
+
+    await secureStorage.deleteTokens();
+    await dashboardCache.clear();
   }
 
   @override

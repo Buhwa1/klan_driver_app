@@ -1,3 +1,4 @@
+import 'dart:io';
 
 import 'package:dio/dio.dart';
 
@@ -13,6 +14,30 @@ class DashboardRemoteDataSource {
     required this.cache,
   });
 
+  bool _shouldUseCache(Object error) {
+    if (error is! DioException) return false;
+
+    final statusCode = error.response?.statusCode;
+
+    if (statusCode == 429 || (statusCode != null && statusCode >= 500)) {
+      return true;
+    }
+
+    switch (error.type) {
+      case DioExceptionType.connectionTimeout:
+      case DioExceptionType.sendTimeout:
+      case DioExceptionType.receiveTimeout:
+      case DioExceptionType.connectionError:
+        return true;
+
+      case DioExceptionType.unknown:
+        return error.error is SocketException;
+
+      default:
+        return false;
+    }
+  }
+
   Future<DriverResponse> getDriver() async {
     try {
       final response = await dio.get('/me');
@@ -22,6 +47,8 @@ class DashboardRemoteDataSource {
 
       return DriverResponse.fromJson(data);
     } catch (error) {
+      if (!_shouldUseCache(error)) rethrow;
+
       final cached = await cache.read('driver');
 
       if (cached != null) {
@@ -41,6 +68,8 @@ class DashboardRemoteDataSource {
 
       return PerformanceResponse.fromJson(data);
     } catch (error) {
+      if (!_shouldUseCache(error)) rethrow;
+
       final cached = await cache.read('performance');
 
       if (cached != null) {
@@ -51,37 +80,36 @@ class DashboardRemoteDataSource {
     }
   }
 
+  Future<RecordsResponse> getRecords({
+    required String area,
+    int page = 1,
+    int pageSize = 10,
+  }) async {
+    final cacheKey = 'records_${area}_$page';
 
-Future<RecordsResponse> getRecords({
-  required String area,
-  int page = 1,
-  int pageSize = 10,
-}) async {
-  final cacheKey = 'records_${area}_$page';
+    try {
+      final response = await dio.get(
+        '/me/$area/records',
+        queryParameters: {
+          'page': page,
+          'pageSize': pageSize,
+        },
+      );
 
-  try {
-    final response = await dio.get(
-      '/me/$area/records',
-      queryParameters: {
-        'page': page,
-        'pageSize': pageSize,
-      },
-    );
+      final data = Map<String, dynamic>.from(response.data);
+      await cache.save(cacheKey, data);
 
-    final data = Map<String, dynamic>.from(response.data);
-    await cache.save(cacheKey, data);
+      return RecordsResponse.fromJson(data);
+    } catch (error) {
+      if (!_shouldUseCache(error)) rethrow;
 
-    return RecordsResponse.fromJson(data);
-  } catch (_) {
-    final cached = await cache.read(cacheKey);
+      final cached = await cache.read(cacheKey);
 
-    if (cached != null) {
-      return RecordsResponse.fromJson(cached);
+      if (cached != null) {
+        return RecordsResponse.fromJson(cached);
+      }
+
+      rethrow;
     }
-
-    rethrow;
   }
-}
-
-  
 }

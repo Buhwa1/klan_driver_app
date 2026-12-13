@@ -1,9 +1,8 @@
-
 import 'package:flutter/material.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-
+import '../../../auth/presentation/providers/auth_provider.dart';
 import '../providers/dashboard_providers.dart';
 import '../../data/models/dashboard_models.dart';
 
@@ -11,18 +10,62 @@ class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
 
   Future<void> _refresh(WidgetRef ref) async {
-  ref.invalidate(driverProvider);
-  ref.invalidate(performanceProvider);
+    ref.invalidate(driverProvider);
+    ref.invalidate(performanceProvider);
 
-  try {
-    await Future.wait([
-      ref.read(driverProvider.future),
-      ref.read(performanceProvider.future),
-    ]);
-  } finally {
-    ref.invalidate(dashboardLastSyncedProvider);
+    try {
+      await Future.wait([
+        ref.read(driverProvider.future),
+        ref.read(performanceProvider.future),
+      ]);
+    } finally {
+      ref.invalidate(dashboardLastSyncedProvider);
+    }
   }
-}
+
+  Future<void> _confirmLogout(BuildContext context, WidgetRef ref) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Logout'),
+        content: const Text(
+          'Are you sure you want to logout?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Logout'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !context.mounted) return;
+
+    try {
+      await ref.read(authControllerProvider.notifier).logout();
+
+      if (!context.mounted) return;
+
+      ref.invalidate(driverProvider);
+      ref.invalidate(performanceProvider);
+      ref.invalidate(dashboardLastSyncedProvider);
+
+      context.go('/');
+    } catch (_) {
+      if (!context.mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Logout failed. Please try again.'),
+        ),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -48,48 +91,53 @@ class DashboardScreen extends ConsumerWidget {
             icon: const Icon(Icons.refresh),
             tooltip: 'Refresh',
           ),
+          IconButton(
+            onPressed: () => _confirmLogout(context, ref),
+            icon: const Icon(Icons.logout),
+            tooltip: 'Logout',
+          ),
         ],
       ),
       body: RefreshIndicator(
         onRefresh: () => _refresh(ref),
-
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-  if (isOffline)
-    Card(
-      color: Theme.of(context).colorScheme.errorContainer,
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Row(
-          children: [
-            const Icon(Icons.cloud_off),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'You are offline',
-                    style: TextStyle(fontWeight: FontWeight.bold),
+            if (isOffline)
+              Card(
+                color: Theme.of(context).colorScheme.errorContainer,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.cloud_off),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'You are offline',
+                              style: TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                            lastSynced.when(
+                              data: (date) => Text(
+                                date == null
+                                    ? 'No saved data available'
+                                    : 'Last synced: ${date.toLocal().toString().substring(0, 16)}',
+                              ),
+                              loading: () =>
+                                  const Text('Checking last sync...'),
+                              error: (_, __) =>
+                                  const Text('Last sync unavailable'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                  lastSynced.when(
-                    data: (date) => Text(
-                      date == null
-                          ? 'No saved data available'
-                          : 'Last synced: ${date.toLocal().toString().substring(0, 16)}',
-                    ),
-                    loading: () => const Text('Checking last sync...'),
-                    error: (_, __) => const Text('Last sync unavailable'),
-                  ),
-                ],
+                ),
               ),
-            ),
-          ],
-        ),
-      ),
-    ),
-
             driverAsync.when(
               loading: () => const LinearProgressIndicator(),
               error: (error, stack) => _ErrorSection(
@@ -140,7 +188,7 @@ class DashboardScreen extends ConsumerWidget {
                         area: area,
                         onTap: () => context.push('/records/${area.area}'),
                       ),
-),
+                    ),
                     if (performance.areas.isEmpty)
                       const Text('No performance areas available.'),
                   ],
@@ -149,7 +197,6 @@ class DashboardScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 24),
           ],
-          
         ),
       ),
     );
@@ -266,9 +313,9 @@ class _PerformanceAreaCard extends StatelessWidget {
   final VoidCallback onTap;
 
   const _PerformanceAreaCard({
-  required this.area,
-  required this.onTap,
-});
+    required this.area,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -281,34 +328,33 @@ class _PerformanceAreaCard extends StatelessWidget {
         .join(' ');
 
     return Card(
-  margin: const EdgeInsets.only(bottom: 12),
-  child: InkWell(
-    onTap: onTap,
-    borderRadius: BorderRadius.circular(12),
-    child: Padding(
-      // Keep your existing Padding contents here.
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              title,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
+        margin: const EdgeInsets.only(bottom: 12),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: Padding(
+            // Keep your existing Padding contents here.
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                ),
+                const SizedBox(height: 12),
+                if (area.measures.isEmpty)
+                  const Text('No measures available.')
+                else
+                  ...area.measures.map(
+                    (measure) => _MeasureRow(measure: measure),
                   ),
+              ],
             ),
-            const SizedBox(height: 12),
-            if (area.measures.isEmpty)
-              const Text('No measures available.')
-            else
-              ...area.measures.map(
-                (measure) => _MeasureRow(measure: measure),
-              ),
-          ],
-        ),
-      ),
-    )
-    );
+          ),
+        ));
   }
 }
 

@@ -1,4 +1,3 @@
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -16,17 +15,30 @@ class DashboardCache {
   }
 
   Future<void> clear() async {
-  for (final name in ['driver', 'performance']) {
-    try {
-      final file = await _file(name);
-      if (await file.exists()) {
-        await file.delete();
+    final directory = await getApplicationDocumentsDirectory();
+
+    if (!await directory.exists()) return;
+
+    final files = directory.listSync();
+
+    for (final entity in files) {
+      if (entity is! File) continue;
+
+      final name = entity.uri.pathSegments.last;
+
+      final isDashboardCache = name == 'driver.json' ||
+          name == 'performance.json' ||
+          RegExp(r'^records_[a-zA-Z0-9_-]+_\d+\.json$').hasMatch(name);
+
+      if (isDashboardCache) {
+        try {
+          await entity.delete();
+        } catch (_) {
+          // Continue cleaning up other cache files.
+        }
       }
-    } catch (_) {
-      // Cache cleanup should not prevent logout.
     }
   }
-}
 
   Future<Map<String, dynamic>?> read(String name) async {
     try {

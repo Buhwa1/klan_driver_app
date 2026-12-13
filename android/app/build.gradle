@@ -39,9 +39,13 @@ android {
         versionName = flutter.versionName
     }
 
+
     signingConfigs {
         release {
-            if (releaseStoreFile != null) {
+            if (releaseStoreFile &&
+                releaseStorePassword &&
+                releaseKeyAlias &&
+                releaseKeyPassword) {
                 storeFile = rootProject.file(releaseStoreFile)
                 storePassword = releaseStorePassword
                 keyAlias = releaseKeyAlias
@@ -52,13 +56,15 @@ android {
 
     buildTypes {
         release {
-            if (releaseStoreFile != null) {
+            if (releaseStoreFile &&
+                releaseStorePassword &&
+                releaseKeyAlias &&
+                releaseKeyPassword) {
                 signingConfig = signingConfigs.release
-            } else {
-                throw new GradleException("Release signing credentials are missing.")
             }
         }
     }
+
 }
 
 flutter {
