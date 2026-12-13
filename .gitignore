@@ -73,3 +73,6 @@ app.*.map.json
 .env
 .env.*
 !.env.example
+
+.vscode/
+.dart_tool/
