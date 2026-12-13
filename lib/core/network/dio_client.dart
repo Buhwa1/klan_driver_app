@@ -7,7 +7,7 @@ import 'api_interceptor.dart';
 class DioClient {
   final TokenStorage secureStorage;
 
-  DioClient(this.secureStorage) {
+  DioClient(this.secureStorage, {void Function()? onSessionExpired}) {
     // Main client: normal authenticated API requests.
     _dio = Dio(_baseOptions());
 
@@ -20,6 +20,7 @@ class DioClient {
         secureStorage: secureStorage,
         dio: _dio,
         refreshDio: _refreshDio,
+        onSessionExpired: onSessionExpired,
       ),
     );
   }

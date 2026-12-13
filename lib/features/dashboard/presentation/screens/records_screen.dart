@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/utils/format.dart';
 import '../providers/dashboard_providers.dart';
 
 class RecordsScreen extends ConsumerStatefulWidget {
@@ -37,7 +38,7 @@ class _RecordsScreenState extends ConsumerState<RecordsScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text('Unable to load records.'),
+              const Text('No connection and this page is not saved yet.'),
               TextButton(
                 onPressed: () => ref.invalidate(
                   recordsProvider((area: widget.area, page: page)),
@@ -80,10 +81,11 @@ class _RecordsScreenState extends ConsumerState<RecordsScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: record.entries
-                              .where((entry) => entry.key != 'id')
+                              .where((entry) =>
+                                  entry.key != 'id' && entry.key != 'trip_id')
                               .map((entry) => _RecordField(
-                                    label: _formatLabel(entry.key),
-                                    value: _formatValue(entry.value),
+                                    label: titleCase(entry.key),
+                                    value: formatField(entry.key, entry.value),
                                   ))
                               .toList(),
                         ),
@@ -169,18 +171,3 @@ class _RecordField extends StatelessWidget {
   }
 }
 
-String _formatLabel(String key) {
-  return key
-      .replaceAll('_', ' ')
-      .split(' ')
-      .map((word) =>
-          word.isEmpty ? word : '${word[0].toUpperCase()}${word.substring(1)}')
-      .join(' ');
-}
-
-String _formatValue(dynamic value) {
-  if (value == null) return 'N/A';
-  if (value is bool) return value ? 'Yes' : 'No';
-  if (value is Map || value is List) return value.toString();
-  return value.toString();
-}

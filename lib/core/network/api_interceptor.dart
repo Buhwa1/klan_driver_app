@@ -7,6 +7,8 @@ class ApiInterceptor extends Interceptor {
   final Dio dio;
   final Dio refreshDio;
 
+  final void Function()? onSessionExpired;
+
   // Shared by all requests that receive 401 at the same time.
   Future<String?>? _refreshFuture;
 
@@ -14,6 +16,7 @@ class ApiInterceptor extends Interceptor {
     required this.secureStorage,
     required this.dio,
     required this.refreshDio,
+    this.onSessionExpired,
   });
 
   @override
@@ -113,7 +116,8 @@ class ApiInterceptor extends Interceptor {
         debugPrint('[AUTH] Retry failed: ${refreshError.message}');
       }
 
-      handler.next(err);
+      // A timeout or 5xx here must reach the cache fallback, not look like 401.
+      handler.next(refreshError);
     } catch (error) {
       if (kDebugMode) {
         debugPrint('[AUTH] Refresh failed: $error');
@@ -156,6 +160,7 @@ class ApiInterceptor extends Interceptor {
 
     if (refreshToken == null || refreshToken.isEmpty) {
       await secureStorage.deleteTokens();
+      onSessionExpired?.call();
       return null;
     }
 
@@ -202,6 +207,7 @@ class ApiInterceptor extends Interceptor {
       // rate limits and temporary server failures.
       if (statusCode == 401 || statusCode == 403) {
         await secureStorage.deleteTokens();
+        onSessionExpired?.call();
       }
 
       rethrow;

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../core/utils/format.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../providers/dashboard_providers.dart';
 import '../../data/models/dashboard_models.dart';
@@ -141,7 +142,7 @@ class DashboardScreen extends ConsumerWidget {
             driverAsync.when(
               loading: () => const LinearProgressIndicator(),
               error: (error, stack) => _ErrorSection(
-                message: 'Unable to load driver details.',
+                message: 'Could not load your details. Check your connection and try again.',
                 onRetry: () => ref.invalidate(driverProvider),
               ),
               data: (response) => _DriverHeader(
@@ -162,7 +163,7 @@ class DashboardScreen extends ConsumerWidget {
                 ),
               ),
               error: (error, stack) => _ErrorSection(
-                message: 'Unable to load performance data.',
+                message: 'Could not load your performance. With no saved data, you need a connection once.',
                 onRetry: () => ref.invalidate(performanceProvider),
               ),
               data: (response) {
@@ -175,6 +176,7 @@ class DashboardScreen extends ConsumerWidget {
                       _OverallPerformanceCard(
                         measure: performance.overall!,
                       ),
+                    _AttentionSummary(areas: performance.areas),
                     if (performance.period != null) ...[
                       const SizedBox(height: 12),
                       Text(
@@ -182,6 +184,11 @@ class DashboardScreen extends ConsumerWidget {
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ],
+                    if (DateTime.tryParse(response.meta?.dataAsOf ?? '')
+                        case final asOf?)
+                      Text('Data as of ${formatKampala(asOf)}'),
+                    if (lastSynced.valueOrNull case final synced?)
+                      Text('Last synced ${formatKampala(synced)}'),
                     const SizedBox(height: 20),
                     ...performance.areas.map(
                       (area) => _PerformanceAreaCard(
@@ -277,7 +284,7 @@ class _OverallPerformanceCard extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Text(
-              _formatMeasure(measure.value, measure.unit),
+              formatMeasure(measure.value, measure.unit),
               style: theme.textTheme.headlineMedium?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
@@ -285,8 +292,13 @@ class _OverallPerformanceCard extends StatelessWidget {
             if (measure.target != null) ...[
               const SizedBox(height: 6),
               Text(
-                'Target: ${_formatMeasure(measure.target, measure.unit)}',
+                'Target: ${formatMeasure(measure.target, measure.unit)}',
               ),
+            ],
+            if (targetStatus(measure.value, measure.target, measure.direction)
+                case final status?) ...[
+              const SizedBox(height: 6),
+              _StatusBadge(status),
             ],
             if (measure.band != null) ...[
               const SizedBox(height: 8),
@@ -333,16 +345,24 @@ class _PerformanceAreaCard extends StatelessWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(12),
           child: Padding(
-            // Keep your existing Padding contents here.
             padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  title,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: Theme.of(context)
+                            .textTheme
+                            .titleMedium
+                            ?.copyWith(fontWeight: FontWeight.bold),
                       ),
+                    ),
+                    const Text('Records'),
+                    const Icon(Icons.chevron_right),
+                  ],
                 ),
                 const SizedBox(height: 12),
                 if (area.measures.isEmpty)
@@ -372,31 +392,23 @@ class _MeasureRow extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Text(
-                  measure.label,
-                  style: theme.textTheme.bodyMedium,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Text(
-                _formatMeasure(measure.value, measure.unit),
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
+          Text(measure.label, style: theme.textTheme.bodyMedium),
+          Text(
+            formatMeasure(measure.value, measure.unit),
+            style: theme.textTheme.headlineSmall?.copyWith(
+              fontWeight: FontWeight.bold,
+            ),
           ),
           if (measure.target != null) ...[
             const SizedBox(height: 4),
             Text(
-              'Target: ${_formatMeasure(measure.target, measure.unit)}',
+              'Target: ${formatMeasure(measure.target, measure.unit)}',
               style: theme.textTheme.bodySmall,
             ),
           ],
+          if (targetStatus(measure.value, measure.target, measure.direction)
+              case final status?)
+            _StatusBadge(status),
           if (measure.band != null)
             Text(
               measure.band!.label ?? measure.band!.level,
@@ -457,7 +469,7 @@ class _ErrorSection extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 20),
       child: Column(
         children: [
-          Text(message),
+          Text(message, textAlign: TextAlign.center),
           TextButton(
             onPressed: onRetry,
             child: const Text('Try again'),
@@ -468,12 +480,62 @@ class _ErrorSection extends StatelessWidget {
   }
 }
 
-String _formatMeasure(double? value, String unit) {
-  if (value == null) return 'N/A';
 
-  final formatted = value == value.roundToDouble()
-      ? value.toStringAsFixed(0)
-      : value.toStringAsFixed(2);
+class _StatusBadge extends StatelessWidget {
+  final String status;
 
-  return unit.isEmpty ? formatted : '$formatted $unit';
+  const _StatusBadge(this.status);
+
+  @override
+  Widget build(BuildContext context) {
+    final met = status == 'On target';
+    final color = met ? const Color(0xFF14663F) : const Color(0xFFB3261E);
+
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: color),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(met ? Icons.check_circle : Icons.warning,
+              size: 16, color: color),
+          const SizedBox(width: 6),
+          Text(status,
+              style: TextStyle(color: color, fontWeight: FontWeight.bold)),
+        ],
+      ),
+    );
+  }
+}
+
+class _AttentionSummary extends StatelessWidget {
+  final List<PerformanceArea> areas;
+
+  const _AttentionSummary({required this.areas});
+
+  @override
+  Widget build(BuildContext context) {
+    final statuses = areas
+        .expand((a) => a.measures)
+        .map((m) => targetStatus(m.value, m.target, m.direction))
+        .whereType<String>()
+        .toList();
+
+    if (statuses.isEmpty) return const SizedBox.shrink();
+
+    final off = statuses.where((s) => s == 'Off target').length;
+    final text = off == 0
+        ? 'All measures with targets are on target'
+        : '$off of ${statuses.length} measures off target';
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Text(text, style: Theme.of(context).textTheme.titleMedium),
+    );
+  }
 }

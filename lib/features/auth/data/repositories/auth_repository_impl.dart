@@ -24,6 +24,9 @@ class AuthRepositoryImpl implements AuthRepository {
       password: password,
     );
 
+    // Never show one driver's cached data to the next.
+    await dashboardCache.clear();
+
     await secureStorage.saveTokens(
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken,

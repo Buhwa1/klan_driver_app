@@ -25,6 +25,7 @@ final authControllerProvider =
     StateNotifierProvider<AuthController, AsyncValue<bool>>((ref) {
   final controller = AuthController(ref.watch(authRepositoryProvider));
   controller.initialize();
+  ref.listen(sessionExpiredProvider, (_, __) => controller.expire());
   return controller;
 });
 
@@ -41,6 +42,8 @@ class AuthController extends StateNotifier<AsyncValue<bool>> {
       state = AsyncError(error, stackTrace);
     }
   }
+
+  void expire() => state = const AsyncData(false);
 
   Future<void> login({
     required String username,

@@ -26,11 +26,11 @@ final dashboardRepositoryProvider = Provider<DashboardRepository>((ref) {
   );
 });
 
-final driverProvider = FutureProvider<DriverResponse>((ref) {
+final driverProvider = FutureProvider.autoDispose<DriverResponse>((ref) {
   return ref.watch(dashboardRepositoryProvider).getDriver();
 });
 
-final performanceProvider = FutureProvider<PerformanceResponse>((ref) {
+final performanceProvider = FutureProvider.autoDispose<PerformanceResponse>((ref) {
   return ref.watch(dashboardRepositoryProvider).getPerformance();
 });
 
@@ -41,7 +41,7 @@ final connectivityProvider =
   return Connectivity().onConnectivityChanged;
 });
 
-final recordsProvider = FutureProvider.family<
+final recordsProvider = FutureProvider.autoDispose.family<
     RecordsResponse,
     ({String area, int page})>((ref, params) {
   return ref.watch(dashboardRepositoryProvider).getRecords(
@@ -51,7 +51,7 @@ final recordsProvider = FutureProvider.family<
       );
 });
 
-final dashboardLastSyncedProvider = FutureProvider<DateTime?>((ref) async {
+final dashboardLastSyncedProvider = FutureProvider.autoDispose<DateTime?>((ref) async {
   final cache = ref.watch(dashboardCacheProvider);
 
   final timestamps = await Future.wait([
