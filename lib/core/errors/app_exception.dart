@@ -10,15 +10,29 @@ class AppException implements Exception {
   });
 
   factory AppException.fromDio(DioException error) {
+    final statusCode = error.response?.statusCode;
+    final responseData = error.response?.data;
+
+    if (responseData is Map<String, dynamic>) {
+      final errorData = responseData['error'];
+
+      if (errorData is Map<String, dynamic>) {
+        final message = errorData['message'];
+
+        if (message is String && message.isNotEmpty) {
+          return AppException(
+            message: message,
+            statusCode: statusCode,
+          );
+        }
+      }
+    }
+
     switch (error.type) {
       case DioExceptionType.connectionTimeout:
-        return const AppException(
-          message: 'Connection timed out. Please try again.',
-        );
-
       case DioExceptionType.sendTimeout:
         return const AppException(
-          message: 'Request timed out. Please try again.',
+          message: 'Connection timed out. Please try again.',
         );
 
       case DioExceptionType.receiveTimeout:
@@ -32,8 +46,6 @@ class AppException implements Exception {
         );
 
       case DioExceptionType.badResponse:
-        final statusCode = error.response?.statusCode;
-
         return AppException(
           statusCode: statusCode,
           message: _getStatusMessage(statusCode),

@@ -1,22 +1,50 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class SecureStorageService {
-  static const String _tokenKey = 'access_token';
+  static const String _accessTokenKey = 'access_token';
+  static const String _refreshTokenKey = 'refresh_token';
 
-  final FlutterSecureStorage _storage = const FlutterSecureStorage();
+  final FlutterSecureStorage _storage;
 
-  Future<void> saveToken(String token) async {
+  SecureStorageService({
+    FlutterSecureStorage? storage,
+  }) : _storage = storage ?? const FlutterSecureStorage();
+
+  Future<void> saveTokens({
+    required String accessToken,
+    required String refreshToken,
+  }) async {
     await _storage.write(
-      key: _tokenKey,
-      value: token,
+      key: _accessTokenKey,
+      value: accessToken,
+    );
+
+    await _storage.write(
+      key: _refreshTokenKey,
+      value: refreshToken,
     );
   }
 
-  Future<String?> getToken() async {
-    return _storage.read(key: _tokenKey);
+  Future<String?> getAccessToken() {
+    return _storage.read(key: _accessTokenKey);
   }
 
-  Future<void> deleteToken() async {
-    await _storage.delete(key: _tokenKey);
+  Future<String?> getRefreshToken() {
+    return _storage.read(key: _refreshTokenKey);
+  }
+
+  Future<bool> hasTokens() async {
+    final accessToken = await getAccessToken();
+    final refreshToken = await getRefreshToken();
+
+    return accessToken != null &&
+        accessToken.isNotEmpty &&
+        refreshToken != null &&
+        refreshToken.isNotEmpty;
+  }
+
+  Future<void> deleteTokens() async {
+    await _storage.delete(key: _accessTokenKey);
+    await _storage.delete(key: _refreshTokenKey);
   }
 }
