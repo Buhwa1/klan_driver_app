@@ -17,8 +17,7 @@ class ApiInterceptor extends Interceptor {
       final requiresAuth = options.extra['requiresAuth'] != false;
 
       if (requiresAuth) {
-        final token = await secureStorage.getToken();
-
+        final token = await secureStorage.getAccessToken();
         if (token != null && token.isNotEmpty) {
           options.headers['Authorization'] = 'Bearer $token';
         }

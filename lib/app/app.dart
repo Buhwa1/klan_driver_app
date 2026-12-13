@@ -1,24 +1,18 @@
 import 'package:flutter/material.dart';
 
+import 'router.dart';
+import 'theme.dart';
+
 class KlanDriverApp extends StatelessWidget {
   const KlanDriverApp({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    return MaterialApp.router(
       title: 'Klan Driver',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: Colors.blue,
-        ),
-      ),
-      home: const Scaffold(
-        body: Center(
-          child: Text('Klan Driver App'),
-        ),
-      ),
+      theme: AppTheme.lightTheme,
+      routerConfig: appRouter,
     );
   }
 }
