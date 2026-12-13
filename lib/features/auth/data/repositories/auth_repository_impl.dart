@@ -1,14 +1,18 @@
+
 import '../../domain/repositories/auth_repository.dart';
 import '../datasources/auth_remote_datasource.dart';
-import '../../../../core/storage/secure_storage.dart';
+import '../../../../core/storage/token_storage.dart';
+import '../../../../core/storage/dashboard_cache.dart';
 
 class AuthRepositoryImpl implements AuthRepository {
   final AuthRemoteDataSource remoteDataSource;
-  final SecureStorageService secureStorage;
+  final TokenStorage secureStorage;
+  final DashboardCache dashboardCache;
 
   AuthRepositoryImpl({
     required this.remoteDataSource,
     required this.secureStorage,
+    required this.dashboardCache,
   });
 
   @override
@@ -32,8 +36,11 @@ class AuthRepositoryImpl implements AuthRepository {
     try {
       await remoteDataSource.logout();
     } finally {
-      // Always clear local credentials, even if the network is unavailable.
-      await secureStorage.deleteTokens();
+      try {
+        await secureStorage.deleteTokens();
+      } finally {
+        await dashboardCache.clear();
+      }
     }
   }
 
